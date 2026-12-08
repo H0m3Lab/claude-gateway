@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Security
+- Claude could read (and write) any file in the container, not only its workspace: `--tools` limits the tool
+  names, and `--allowedTools Read,...` allowed every path. The only allow rule is now `Edit(./**)`, so reads and
+  writes outside `/data/workspace` are refused (tested with `/app`, `/etc` and the home folder).
+- The claude process got the gateway's whole environment, including `GATEWAY_KEY`. It now gets only its login
+  and a few basics.
+- docs/security.md said a hostile input could at worst cause a misleading answer; it now lists what such an
+  input can still do.
+
+### Fixed
+- One failed call (for example a job file that cannot be read) stopped the request queue: every later `/ask`
+  hung and the process could exit. Each call is now isolated and the queue always continues.
+- A job that ignored the timeout's SIGTERM blocked the queue; it is killed 10 s later.
+- `KEEP_HISTORY=0` kept 200 calls; it now keeps none.
+
 ## [0.1.0] - 2026-11-19
 
 First public release, split out of [Stackbrief](https://github.com/H0m3Lab/stackbrief) so any app can use it.

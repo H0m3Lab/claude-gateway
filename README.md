@@ -75,7 +75,7 @@ about 2 MB.
 | `ANTHROPIC_API_KEY` / `CLAUDE_CODE_OAUTH_TOKEN` | | the AI login (set one) |
 | `CLAUDE_MODEL` | Claude Code's default | model for every job |
 | `JOB_TIMEOUT_SEC` | `900` | a job is stopped after this long |
-| `KEEP_HISTORY` | `200` | calls kept per job in `history/` |
+| `KEEP_HISTORY` | `200` | calls kept per job in `history/` (`0` = keep none) |
 | `TZ` | | time zone for logs |
 
 Local container changes (store data in a host folder, join an existing network, publish a port on
@@ -93,7 +93,8 @@ networks:
 
 ## What Claude can do in here
 
-Only Read, Write, Edit, Glob and Grep, inside its own workspace. It has no shell, no Docker, no network
+Only Read, Write, Edit, Glob and Grep, inside its own workspace (paths outside it are refused, and it never
+sees `GATEWAY_KEY`). It has no shell, no Docker, no network
 tools and no access to the host; the container drops all capabilities. App input often contains text from
 outside (package names, emails, web pages), so it's treated as possibly hostile. **Don't add tools that can
 act on your systems.** Have the calling app or a person act on the answer instead.
