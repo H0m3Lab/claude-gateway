@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Docs
+- Plain-English comments section by section in `server.js` (file header, route list with the check each
+  route passes, what each security check stops and whether it is proven), plus `Dockerfile` and
+  `set-token.sh`. No code changes.
+
 ## [0.2.0] - 2026-12-08
 
 ### Security
