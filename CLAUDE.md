@@ -15,7 +15,7 @@ notes per job (`memory/`). Stackbrief's daily update review is one user; it is n
 
 - `server.js` (Node built-ins only): `GET /health`, `POST /ask {job, input}` with bearer `GATEWAY_KEY`
   (timing-safe compare, at least 32 chars). Calls run one at a time through a promise chain. Each runs
-  `claude -p --output-format json --tools Read,Write,Edit,Glob,Grep --allowedTools 'Edit(./**)' --permission-mode acceptEdits` in
+  `claude -p --output-format json --tools Read,Write,Edit,Glob,Grep --allowedTools 'Edit(./**)' --disallowedTools <DENIED> --permission-mode acceptEdits` in
   `/data/workspace`, with `jobs/<job>.md` + `<input>…</input>` on stdin, a timeout of `JOB_TIMEOUT_SEC`,
   and saves `{job, input, result}` to `/data/history/<job>/` (last `KEEP_HISTORY` kept).
 - On start it creates the data folders and copies `seed/*` into the workspace if missing (never overwrites).
@@ -72,7 +72,8 @@ build, and a gitleaks history scan. There are no unit tests yet; test changes wi
 ## Security (do not weaken)
 
 - The path limit is the allow rule `Edit(./**)`: never add a bare `Read`/`Edit`/`Write` to `--allowedTools`
-  (that allows every path). The child gets `childEnv()`, never `GATEWAY_KEY`. The request queue (`chain`) must
+  (that allows every path). `DENIED` keeps the files that steer every job (`CLAUDE.md`, `decisions.md`, `.claude/`,
+  `.mcp.json`) out of reach of a prompt-injected job; never remove an entry. The child gets `childEnv()`, never `GATEWAY_KEY`. The request queue (`chain`) must
   always end in `.catch`.
 - Claude gets only Read/Write/Edit/Glob/Grep in its workspace: never Bash, web tools, the Docker socket or
   host mounts. Input is untrusted (prompt injection); answers are advice that a person or app acts on.

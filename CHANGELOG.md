@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+### Security
+- One prompt-injected job input could rewrite the workspace `CLAUDE.md` (the allow rule `Edit(./**)` covered it), turning
+  it into a standing instruction for every later job from every caller. Edits to `CLAUDE.md`, `CLAUDE.local.md`,
+  `decisions.md`, `.claude/` and `.mcp.json` are now denied (deny beats allow); `memory/` stays writable. Proven with a
+  real call in a scratch folder: before, the edit went through; after, it was refused. Found by Codebrief's weekly AI audit.
+
 ### Docs
 - Plain-English comments section by section in `server.js` (file header, route list with the check each
   route passes, what each security check stops and whether it is proven), plus `Dockerfile` and

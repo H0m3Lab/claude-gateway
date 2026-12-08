@@ -10,7 +10,8 @@ all capabilities dropped, `no-new-privileges`, non-root user.
 rules: the only allow rule is `Edit(./**)` (the workspace), and in `-p` mode any read or write outside it
 needs a permission nobody can give, so it is refused (checked: `/app`, `/etc`, `/data/history`, the home
 folder). Claude Code also refuses `/proc` files. The claude process gets a filtered environment without
-`GATEWAY_KEY`.
+`GATEWAY_KEY`. Edits to the instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `decisions.md`, `.claude/`, `.mcp.json`) are
+denied, so a prompt-injected input cannot plant a standing instruction for later jobs (proven 2026-12-08).
 
 What a hostile string in a job's input can still do:
 - make Claude write a misleading answer, or misleading notes in its own `memory/`, which later jobs read;

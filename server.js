@@ -18,7 +18,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -28,6 +28,12 @@ const TOOLS = 'Read,Write,Edit,Glob,Grep';
 // refused (docs/security.md, CHANGELOG); no automated test yet.
 // Never add a bare 'Read' or 'Edit' here: that would allow every path in the container.
 const ALLOWED = 'Edit(./**)';
+// ...except the files that steer every later job. Job input comes from outside sources (image labels, release
+// text), so one injected input must not become a standing instruction for all callers. Deny beats allow.
+// Proven 2026-12-08 (scratch folder in the live container): without these an /ask-style call appended a line
+// to CLAUDE.md; with them the edit was refused and memory/ stayed writable.
+const DENIED = ['Edit(./CLAUDE.md)', 'Edit(./decisions.md)', 'Edit(./.claude/**)', 'Edit(./.mcp.json)',
+  'Edit(./CLAUDE.local.md)'];
 // Shared secret callers must send. Shorter than 32 characters (or missing) = every /ask is refused (see keyOk).
 const KEY = process.env.GATEWAY_KEY || '';
 // How long one Claude call may run before it is killed (default 15 minutes).
@@ -76,7 +82,7 @@ function runClaude(job, input) {
     } catch (e) { return resolve({ ok: false, error: 'job file unreadable: ' + e.message }); }
     // The prompt goes in on stdin, never on the command line (other processes can read command lines).
     const args = ['-p', '--output-format', 'json', '--tools', TOOLS, '--allowedTools', ALLOWED,
-      '--permission-mode', 'acceptEdits'];
+      '--disallowedTools', ...DENIED, '--permission-mode', 'acceptEdits'];
     if (process.env.CLAUDE_MODEL) args.push('--model', process.env.CLAUDE_MODEL);
     const p = spawn('claude', args, { cwd: WS, env: childEnv() });
     let out = '', err = '', hard;
