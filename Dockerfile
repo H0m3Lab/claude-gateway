@@ -1,7 +1,7 @@
 # Claude gateway: Claude Code (headless) behind a small internal HTTP API, shared by your apps.
 FROM node:22-slim
 ARG CLAUDE_CODE_VERSION=2.1.328
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git ripgrep tini \
+RUN apt-get update && apt-get -y upgrade && apt-get install -y --no-install-recommends ca-certificates git ripgrep tini \
  && rm -rf /var/lib/apt/lists/*
 # npm/npx/corepack are only needed for this install; removing them drops their CVEs
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force \
