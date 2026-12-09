@@ -25,6 +25,7 @@ jobs:
         run: node --check server.js
       - name: Queue limit (429 when full)
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/queue-limit.js
+      - name: A child that quits early does not stop the gateway
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/child-fails.js
       - name: ShellCheck
         run: docker run --rm -v "$PWD:/m:ro" koalaman/shellcheck:v0.10.0 -S warning /m/set-token.sh
