@@ -9,8 +9,11 @@ read -rsp "Paste CLAUDE_CODE_OAUTH_TOKEN: " T; echo
 [ ${#T} -gt 20 ] || { echo "too short, nothing changed"; exit 1; }
 # Write the new .env privately: umask 077 makes a newly created .env.new owner-only (0600), and mv keeps
 # that mode, so the token is never in a file others can read. The token goes through a file, never the
-# command line. Known gap: a leftover .env.new from an interrupted run keeps its old permissions. (untested)
+# command line. A leftover .env.new from an interrupted run is removed first: umask only applies to a NEW
+# file, so writing into an old one would keep its old (maybe readable) permissions.
+# Proven: tests/set-token-perms.sh (a leftover 0644 .env.new ends up as a 0600 .env).
 umask 077
+rm -f .env.new
 { grep -v '^CLAUDE_CODE_OAUTH_TOKEN=' .env || true; echo "CLAUDE_CODE_OAUTH_TOKEN=$T"; } > .env.new
 mv .env.new .env
 docker compose up -d --force-recreate >/dev/null && echo "saved, container recreated"

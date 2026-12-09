@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-09
+
+### Security
+- **`set-token.sh` could leave the token readable (low):** a `.env.new` left behind by an interrupted run kept its
+  old permissions, because `umask 077` only applies to newly created files, so the token could be written into a
+  world-readable file and moved over `.env`. The script now removes any leftover `.env.new` first. New test
+  `tests/set-token-perms.sh` (in CI): before the fix `.env` ended up `0644`, after it `0600`. Found while adding the
+  code comments (2026-12-08).
+
 ## [0.2.3] - 2026-12-09
 
 ### Fixed

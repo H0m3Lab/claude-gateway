@@ -49,7 +49,7 @@ docs/security.md          security model
 | Health | `docker compose exec claude node -e "fetch('http://localhost:8765/health').then(r=>r.text()).then(console.log)"` |
 | Logs | `docker compose logs claude` |
 
-CI (`.github/workflows/ci.yml`) runs the syntax check, ShellCheck, the queue-limit test
+CI (`.github/workflows/ci.yml`) runs the syntax check, ShellCheck, the set-token permission test (`tests/set-token-perms.sh`), the queue-limit test
 (`docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/queue-limit.js`, fake `claude`), `docker compose
 config`, the image build, and a gitleaks history scan. Test other changes with a real call.
 

@@ -18,7 +18,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.3';
+const VERSION = '0.2.4';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';

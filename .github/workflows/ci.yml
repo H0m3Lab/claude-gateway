@@ -27,8 +27,10 @@ jobs:
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/queue-limit.js
       - name: A child that quits early does not stop the gateway
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/child-fails.js
+      - name: set-token.sh keeps the token owner-only (leftover .env.new)
+        run: docker run --rm -v "$PWD:/src:ro" bash:5.2 bash /src/tests/set-token-perms.sh
       - name: ShellCheck
-        run: docker run --rm -v "$PWD:/m:ro" koalaman/shellcheck:v0.10.0 -S warning /m/set-token.sh
+        run: docker run --rm -v "$PWD:/m:ro" koalaman/shellcheck:v0.10.0 -S warning /m/set-token.sh /m/tests/set-token-perms.sh
       - name: Compose file is valid
         run: |
           cp .env.example .env
