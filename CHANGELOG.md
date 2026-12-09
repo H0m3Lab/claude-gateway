@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-09
+
+### Fixed
+- A `claude` that quit before reading a large prompt (login or model error) made the prompt write fail with EPIPE,
+  which stopped the whole gateway. The error is now handled and the call gets an answer.
+- If `claude` cannot be started at all, the call is answered at once instead of waiting for the job timeout.
+
 ## [0.2.2] - 2026-12-09
 
 ### Security

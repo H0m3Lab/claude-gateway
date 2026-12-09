@@ -18,7 +18,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -96,11 +96,16 @@ function runClaude(job, input) {
       hard = setTimeout(() => p.kill('SIGKILL'), 10000);   // a child that ignores SIGTERM must not block the queue
     }, TIMEOUT_MS);
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
-    p.on('error', e => { err += String(e); });
+    // A child that quits before reading its (up to 2 MB) prompt makes the stdin write fail with EPIPE: without this
+    // listener that was an uncaught exception that stopped the whole gateway (2026-12-09 audit).
+    p.stdin.on('error', e => { err += '\n[gateway] could not send the prompt: ' + e.code; });
+    let done = false;
+    const finish = (r) => { if (done) return; done = true; clearTimeout(t); clearTimeout(hard); resolve(r); };
+    // claude could not be started at all (e.g. missing): answer now instead of waiting for the timeout.
+    p.on('error', e => { err += String(e); if (p.pid === undefined) finish({ ok: false, error: err.slice(-2000) }); });
     // When the child exits: parse Claude's JSON result. If it isn't valid JSON, return the last 2000
     // characters of its error output instead. Note: that error text goes back to the calling app as-is.
     p.on('close', (code) => {
-      clearTimeout(t); clearTimeout(hard);
       let r = { ok: false, error: (err || out).slice(-2000) };
       try {
         const j = JSON.parse(out);
@@ -108,7 +113,7 @@ function runClaude(job, input) {
               turns: j.num_turns, cost_usd: j.total_cost_usd };
         if (!r.ok) r.error = (j.result || err).slice(-2000);
       } catch (_) {}
-      resolve(r);
+      finish(r);
     });
     p.stdin.end(prompt);
   });
