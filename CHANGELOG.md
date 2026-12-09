@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-09
+
+### Security
+- **No limit on queued calls (medium):** every authenticated `/ask` was queued, with no cap on how many could wait,
+  and each waiting call keeps its body (up to 2 MB) in memory, so one caller could exhaust the container's memory.
+  At most `MAX_QUEUE` calls (new setting, default `20`) may now wait or run at once; further calls get HTTP 429
+  `queue full` with `Retry-After: 60` straight away, before their body is read. Callers that send a few jobs a day
+  are not affected. New test `tests/queue-limit.js` (in CI): before the fix all 25 flood calls were queued.
+  Found by a Codex read-only audit, proven before fixing.
+
 ## [0.2.1] - 2026-12-08
 
 ### Security

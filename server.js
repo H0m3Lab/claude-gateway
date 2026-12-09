@@ -18,7 +18,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.1';
+const VERSION = '0.2.2';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -40,6 +40,10 @@ const KEY = process.env.GATEWAY_KEY || '';
 const TIMEOUT_MS = (+process.env.JOB_TIMEOUT_SEC || 900) * 1000;
 // How many history files to keep per job. Anything that isn't a plain number falls back to 200.
 const KEEP_HISTORY = /^\d+$/.test(process.env.KEEP_HISTORY || '') ? +process.env.KEEP_HISTORY : 200;   // 0 = keep none
+// How many calls may wait or run at once. Over the limit /ask answers 429 straight away, so one caller cannot fill
+// memory with queued jobs (each keeps its body, up to 2 MB). Anything that isn't a whole number >= 1 falls back to 20.
+// Proven by tests/queue-limit.js.
+const MAX_QUEUE = /^[1-9]\d*$/.test(process.env.MAX_QUEUE || '') ? +process.env.MAX_QUEUE : 20;
 // What the claude child may see of our environment: its own login and basics, never GATEWAY_KEY.
 // An allow-list on purpose: a new secret added to .env later stays hidden from Claude by default.
 // (untested: checked by reading this code only)
@@ -124,17 +128,26 @@ function saveHistory(job, input, result) {
 }
 
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
+// 429 = too many calls waiting; the caller may retry later. Logged so a flood shows up in the logs.
+const queueFull = (res) => {
+  log('queue full, refused a call', busy, '/', MAX_QUEUE);
+  res.setHeader('Retry-After', '60');
+  return send(res, 429, { ok: false, error: `queue full (${MAX_QUEUE} calls waiting or running), try again later` });
+};
 
 // --- HTTP server: the two routes ---
 // Route list (each check runs before any work):
 //   GET  /health  no key, on purpose: shows version, busy count, job names and which login type is set;
 //                 never a secret. Reachable only from the claude network.
-//   POST /ask     key required (keyOk) -> body max 2 MB -> valid JSON -> job must exist -> queued
+//   POST /ask     key required (keyOk) -> queue not full (MAX_QUEUE, else 429) -> body max 2 MB -> valid JSON
+//                 -> job must exist -> queue still not full -> queued
 //   anything else 404
 http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, version: VERSION, busy, jobs: jobs(), auth: auth() });
   if (req.method !== 'POST' || req.url !== '/ask') return send(res, 404, { ok: false, error: 'not found' });
   if (!keyOk(req.headers.authorization)) return send(res, 401, { ok: false, error: 'bad key' });
+  // Queue full: refuse before reading the body (checked again when queuing, as others may arrive meanwhile)
+  if (busy >= MAX_QUEUE) return queueFull(res);
   // Body limit: a body over 2 MB drops the connection (counted as it arrives, chunk by chunk, so chunked
   // uploads are limited too). The caller gets no 413 reply, just a closed connection.
   let body = '';
@@ -146,8 +159,8 @@ http.createServer((req, res) => {
     // tricks) AND be an existing job file. Both, so an unknown name never reaches the file system. (untested)
     if (!/^[a-z0-9-]{1,40}$/.test(job || '') || !jobs().includes(job))
       return send(res, 400, { ok: false, error: 'unknown job', jobs: jobs() });
-    // Queue the call. Known limit: there is no cap on how many calls may wait, and each waiting call keeps
-    // its body (up to 2 MB) in memory. Low risk because only key holders can queue.
+    // Queue the call, unless MAX_QUEUE calls are already waiting or running (each keeps its body in memory).
+    if (busy >= MAX_QUEUE) return queueFull(res);
     busy++;
     // .catch keeps the queue alive: one failed call must never stop every later /ask
     chain = chain.then(async () => {
@@ -177,5 +190,5 @@ http.createServer((req, res) => {
     const dst = path.join(WS, f);
     if (!fs.existsSync(dst)) fs.copyFileSync(path.join(SEED, f), dst);
   }
-  log('claude-gateway', VERSION, 'listening on', PORT, 'auth:', auth(), 'jobs:', jobs().join(','));
+  log('claude-gateway', VERSION, 'listening on', PORT, 'auth:', auth(), 'max queue:', MAX_QUEUE, 'jobs:', jobs().join(','));
 });

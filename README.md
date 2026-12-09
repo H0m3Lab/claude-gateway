@@ -76,6 +76,7 @@ about 2 MB.
 | `CLAUDE_MODEL` | Claude Code's default | model for every job |
 | `JOB_TIMEOUT_SEC` | `900` | a job is stopped after this long |
 | `KEEP_HISTORY` | `200` | calls kept per job in `history/` (`0` = keep none) |
+| `MAX_QUEUE` | `20` | calls that may wait or run at once; more get HTTP 429 (`queue full`) until one finishes |
 | `TZ` | | time zone for logs |
 
 Local container changes (store data in a host folder, join an existing network, publish a port on

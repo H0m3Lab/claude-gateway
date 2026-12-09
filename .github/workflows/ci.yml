@@ -23,6 +23,8 @@ jobs:
           persist-credentials: false
       - name: Server syntax
         run: node --check server.js
+      - name: Queue limit (429 when full)
+        run: docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/queue-limit.js
       - name: ShellCheck
         run: docker run --rm -v "$PWD:/m:ro" koalaman/shellcheck:v0.10.0 -S warning /m/set-token.sh
       - name: Compose file is valid

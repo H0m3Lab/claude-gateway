@@ -49,13 +49,14 @@ docs/security.md          security model
 | Health | `docker compose exec claude node -e "fetch('http://localhost:8765/health').then(r=>r.text()).then(console.log)"` |
 | Logs | `docker compose logs claude` |
 
-CI (`.github/workflows/ci.yml`) runs the syntax check, ShellCheck, `docker compose config`, the image
-build, and a gitleaks history scan. There are no unit tests yet; test changes with a real call.
+CI (`.github/workflows/ci.yml`) runs the syntax check, ShellCheck, the queue-limit test
+(`docker run --rm -v "$PWD:/src:ro" node:22-slim node /src/tests/queue-limit.js`, fake `claude`), `docker compose
+config`, the image build, and a gitleaks history scan. Test other changes with a real call.
 
 ## Configuration
 
 `.env` (template `.env.example`): `GATEWAY_KEY`, `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`,
-`CLAUDE_MODEL`, `JOB_TIMEOUT_SEC`, `KEEP_HISTORY`, `TZ`. When you add a setting: safe default in
+`CLAUDE_MODEL`, `JOB_TIMEOUT_SEC`, `KEEP_HISTORY`, `MAX_QUEUE`, `TZ`. When you add a setting: safe default in
 `server.js`, a line in `.env.example`, the README settings table, and the CHANGELOG.
 
 ## Conventions
