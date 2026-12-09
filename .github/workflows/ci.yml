@@ -27,7 +27,7 @@ jobs:
       - name: A child that quits early does not stop the gateway
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb node /src/tests/child-fails.js
       - name: set-token.sh keeps the token owner-only (leftover .env.new)
-        run: docker run --rm -v "$PWD:/src:ro" bash:5.2 bash /src/tests/set-token-perms.sh
+        run: docker run --rm -v "$PWD:/src:ro" bash:5.2@sha256:b8d61f2a2e6424fb50ebd5f4f2bfe24943dbf4bf139ef49c709ea7798090c94f bash /src/tests/set-token-perms.sh
       - name: ShellCheck
         run: docker run --rm -v "$PWD:/m:ro" koalaman/shellcheck:v0.10.0@sha256:2097951f02e735b613f4a34de20c40f937a6c8f18ecb170612c88c34517221fb -S warning /m/set-token.sh /m/tests/set-token-perms.sh
       - name: Compose file is valid
