@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-09
+
+### Security
+- The queue limit (`MAX_QUEUE`) counted a call only after its body had arrived, so many slow uploads in parallel
+  could each buffer up to 2 MB. A body still uploading now holds a place, and the 2 MB limit counts bytes (it
+  counted characters). Claude weekly audit 2026-12-09; `tests/queue-limit.js` covers both.
+
 ## [0.2.4] - 2026-12-09
 
 ### Security

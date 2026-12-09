@@ -18,7 +18,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.4';
+const VERSION = '0.2.5';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -52,7 +52,7 @@ const childEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k
    'USE_BUILTIN_RIPGREP', 'DISABLE_AUTOUPDATER'].includes(k) || /^(ANTHROPIC|CLAUDE)_/.test(k)));
 // The job queue: every call is appended to this promise chain, so calls run strictly one at a time.
 // busy = calls waiting or running, shown by /health.
-let chain = Promise.resolve(), busy = 0;
+let chain = Promise.resolve(), busy = 0, uploading = 0;   // uploading = bodies still arriving
 
 // --- Small helpers ---
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -151,15 +151,23 @@ http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, version: VERSION, busy, jobs: jobs(), auth: auth() });
   if (req.method !== 'POST' || req.url !== '/ask') return send(res, 404, { ok: false, error: 'not found' });
   if (!keyOk(req.headers.authorization)) return send(res, 401, { ok: false, error: 'bad key' });
-  // Queue full: refuse before reading the body (checked again when queuing, as others may arrive meanwhile)
-  if (busy >= MAX_QUEUE) return queueFull(res);
-  // Body limit: a body over 2 MB drops the connection (counted as it arrives, chunk by chunk, so chunked
-  // uploads are limited too). The caller gets no 413 reply, just a closed connection.
-  let body = '';
-  req.on('data', d => { body += d; if (body.length > 2e6) req.destroy(); });
+  // Queue full: refuse before reading the body. A body still uploading holds a place too (`uploading`), so slow
+  // parallel uploads cannot each buffer 2 MB past the limit (Claude audit 2026-12-09). The place is given back
+  // once: when the body is complete (then `busy` counts it) or when the connection ends early.
+  if (busy + uploading >= MAX_QUEUE) return queueFull(res);
+  uploading++;
+  let held = true;
+  const release = () => { if (held) { held = false; uploading--; } };
+  req.on('close', release); req.on('error', release);
+  // Body limit: over 2 MB (bytes, counted chunk by chunk, so chunked uploads are limited too) drops the
+  // connection. The caller gets no 413 reply, just a closed connection.
+  const chunks = []; let size = 0;
+  req.on('data', d => { size += d.length; if (size > 2e6) { release(); return req.destroy(); } chunks.push(d); });
   req.on('end', () => {
+    release();
     let job, input;
-    try { ({ job, input } = JSON.parse(body)); } catch (_) { return send(res, 400, { ok: false, error: 'bad json' }); }
+    try { ({ job, input } = JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+    catch (_) { return send(res, 400, { ok: false, error: 'bad json' }); }
     // Job name check: the name must match the pattern (letters, digits, dash: no dots or slashes, so no path
     // tricks) AND be an existing job file. Both, so an unknown name never reaches the file system. (untested)
     if (!/^[a-z0-9-]{1,40}$/.test(job || '') || !jobs().includes(job))

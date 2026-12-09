@@ -73,6 +73,31 @@ async function stop(p) { p.kill('SIGKILL'); await new Promise(r => p.on('close',
   check('MAX_QUEUE=lots falls back to 20', r3.length === 2, `refused ${r3.length}`);
   await stop(p);
 
+  // 3) Bodies still uploading hold a place (Claude audit 2026-12-09): 5 slow uploads that never finish, MAX_QUEUE=2.
+  //    Before: all 5 were reading (up to 2 MB each) and none was refused. Now 3 get 429 at once.
+  p = startServer({ MAX_QUEUE: '2' });
+  await waitUp();
+  const net = require('net'), socks = [], answers = [];
+  for (let i = 0; i < 5; i++) {
+    const s = net.connect(8765, '127.0.0.1');
+    s.on('data', d => answers.push(String(d))); s.on('error', () => {});
+    s.write(`POST /ask HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${KEY}\r\nContent-Type: application/json\r\n` +
+            'Content-Length: 1000000\r\n\r\n{"job":"test","input":"');
+    socks.push(s);
+  }
+  await sleep(1500);
+  const got429 = answers.filter(a => / 429 /.test(a.split('\r\n')[0])).length;
+  check('slow uploads: 3 of 5 refused while 2 are uploading', got429 === 3, `429 answers ${got429}`);
+  socks.forEach(s => s.destroy());
+  await sleep(300);
+  const after = await ask('hello');
+  check('places come back when the uploads are dropped', after.status === 200, after.status);
+  // a body over 2 MB in multi-byte characters is counted in bytes
+  const big = await fetch(URL + '/ask', { method: 'POST', headers: { Authorization: 'Bearer ' + KEY },
+    body: JSON.stringify({ job: 'test', input: '\u00e9'.repeat(1.1e6) }) }).then(r => r.status, () => 'dropped');
+  check('2.2 MB of 2-byte characters is over the limit', big === 'dropped', big);
+  await stop(p);
+
   console.log(`passed ${pass}, failed ${fail}`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('ERROR', e); process.exit(1); });
