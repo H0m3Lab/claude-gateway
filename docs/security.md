@@ -13,6 +13,10 @@ folder). Claude Code also refuses `/proc` files. The claude process gets a filte
 `GATEWAY_KEY`. Edits to the instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `decisions.md`, `.claude/`, `.mcp.json`) are
 denied, so a prompt-injected input cannot plant a standing instruction for later jobs (proven 2026-12-08).
 
+Jobs whose file starts with `<!-- gateway: no-tools -->` get none of this: no tools, no instruction files, an empty
+working folder. What follows is about the normal jobs; a hostile input to a no-tools job can only influence its own answer
+(`tests/no-tools.js`).
+
 What a hostile string in a job's input can still do:
 - make Claude write a misleading answer, or misleading notes in its own `memory/`, which later jobs read;
 - make Claude repeat what is in the workspace (your `decisions.md`, its notes, other jobs' notes) in its

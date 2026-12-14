@@ -6,19 +6,21 @@
 // /ask must carry the shared secret GATEWAY_KEY.
 // What it touches:
 //   reads   /app/jobs/*.md (job instructions, mounted read-only), /app/seed/* (first-start files)
-//   writes  /data/workspace (Claude's working folder, incl. its notes in memory/), /data/history/<job>/
+//   writes  /data/workspace (Claude's working folder, incl. its notes in memory/), /data/history/<job>/,
+//           /data/no-tools (empty working folder for no-tools jobs)
 //   runs    one `claude` child process per call, one call at a time
 //   network the claude child talks to Anthropic; nothing else
 // Untrusted input: the whole /ask request body (job name and input). Treat the input as possible prompt
 // injection: the answer is advice that the calling app or a person checks before acting.
 // Security model in short: Claude gets no shell, no docker, no host access: only Read/Write/Edit/Glob/Grep,
 // and only inside /data/workspace (no allow rule outside its working directory, so -p mode refuses those
-// paths). It never sees GATEWAY_KEY. Details and what was checked: docs/security.md.
+// paths). A job file that starts with NO_TOOLS_LINE gets no tools at all and none of the workspace.
+// It never sees GATEWAY_KEY. Details and what was checked: docs/security.md.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.2.5';
+const VERSION = '0.3.0';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -34,6 +36,15 @@ const ALLOWED = 'Edit(./**)';
 // to CLAUDE.md; with them the edit was refused and memory/ stayed writable.
 const DENIED = ['Edit(./CLAUDE.md)', 'Edit(./decisions.md)', 'Edit(./.claude/**)', 'Edit(./.mcp.json)',
   'Edit(./CLAUDE.local.md)'];
+// A job whose file starts with exactly this line is a question-and-answer job for a less trusted caller: Claude gets no
+// tools, does not load CLAUDE.md, settings, skills or MCP servers, and runs in an empty folder. So its input can neither
+// read nor change the notes and rules that the other jobs share. Proven by tests/no-tools.js (arguments and folder) and
+// a live call at the 0.3.0 release (Claude saw no tools and no CLAUDE.md).
+const NO_TOOLS_LINE = '<!-- gateway: no-tools -->', EMPTY = '/data/no-tools';
+const NO_TOOLS_ARGS = ['--tools', '', '--safe-mode', '--strict-mcp-config', '--setting-sources', '',
+  '--no-session-persistence',
+  // Says the same as --tools "" a second way, in case a later Claude Code version reads the empty value differently.
+  '--disallowedTools', 'Bash', 'PowerShell', 'Read', 'Write', 'Edit', 'NotebookEdit', 'Glob', 'Grep', 'WebFetch', 'WebSearch', 'Task', 'Agent'];
 // Shared secret callers must send. Shorter than 32 characters (or missing) = every /ask is refused (see keyOk).
 const KEY = process.env.GATEWAY_KEY || '';
 // How long one Claude call may run before it is killed (default 15 minutes).
@@ -80,15 +91,23 @@ const auth = () => process.env.ANTHROPIC_API_KEY ? 'api-key' : process.env.CLAUD
 // so one bad call cannot break the queue.
 function runClaude(job, input) {
   return new Promise((resolve) => {
-    let prompt;
+    let prompt, noTools;
     try {
-      prompt = fs.readFileSync(path.join(JOBS, job + '.md'), 'utf8') + '\n\n<input>\n' + input + '\n</input>\n';
+      let text = fs.readFileSync(path.join(JOBS, job + '.md'), 'utf8').replace(/^\uFEFF/, '');
+      const first = text.split('\n', 1)[0].trim();
+      noTools = first === NO_TOOLS_LINE;
+      if (noTools) { text = text.slice(text.indexOf('\n') + 1); fs.mkdirSync(EMPTY, { recursive: true }); }
+      // A misspelled or misplaced marker must not quietly give a job the normal tools: a comment that looks like one,
+      // anywhere but exactly on line 1, is refused.
+      if (/<!--[^>]*(gateway|no.?tools)/i.test(text)) return resolve({ ok: false, error: 'job file: unknown gateway line' });
+      log('mode', job, noTools ? 'no-tools' : 'tools');
+      prompt = text + '\n\n<input>\n' + input + '\n</input>\n';
     } catch (e) { return resolve({ ok: false, error: 'job file unreadable: ' + e.message }); }
     // The prompt goes in on stdin, never on the command line (other processes can read command lines).
-    const args = ['-p', '--output-format', 'json', '--tools', TOOLS, '--allowedTools', ALLOWED,
-      '--disallowedTools', ...DENIED, '--permission-mode', 'acceptEdits'];
+    const args = ['-p', '--output-format', 'json', ...(noTools ? NO_TOOLS_ARGS : ['--tools', TOOLS, '--allowedTools', ALLOWED,
+      '--disallowedTools', ...DENIED, '--permission-mode', 'acceptEdits'])];
     if (process.env.CLAUDE_MODEL) args.push('--model', process.env.CLAUDE_MODEL);
-    const p = spawn('claude', args, { cwd: WS, env: childEnv() });
+    const p = spawn('claude', args, { cwd: noTools ? EMPTY : WS, env: childEnv() });
     let out = '', err = '', hard;
     // Timeout: ask the child to stop, then force it after 10 seconds.
     const t = setTimeout(() => {

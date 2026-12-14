@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- **No-tools jobs:** a job file whose first line is `<!-- gateway: no-tools -->` runs Claude without any tools, without
+  `CLAUDE.md`, settings or MCP servers, and in an empty folder. Use it for callers you trust less (for example another
+  AI model asking questions): their input can neither read nor change the notes and rules the other jobs share. A
+  misspelled or misplaced marker is refused instead of falling back to the normal tools. Test: `tests/no-tools.js` (in CI).
+
 ## [0.2.5] - 2026-12-09
 
 ### Security

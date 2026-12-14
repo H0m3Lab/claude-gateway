@@ -45,6 +45,8 @@ Check Anthropic's terms for your plan before using it for unattended automation.
 2. Add a job: `jobs/<name>.md` holds the instructions, written like a prompt. The material to work on
    is passed separately and appears inside `<input>`. Jobs are read on every call, so no restart is
    needed. Examples are in [examples/jobs/](examples/jobs/).
+   For a caller you trust less, make the first line of the job file exactly `<!-- gateway: no-tools -->`: Claude then
+   only answers. It gets no tools and none of the workspace (`decisions.md`, notes, `CLAUDE.md`).
 3. Call it:
    ```bash
    curl -s -H "Authorization: Bearer $GATEWAY_KEY" -H 'Content-Type: application/json' \

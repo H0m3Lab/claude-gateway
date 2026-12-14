@@ -19,6 +19,10 @@ notes per job (`memory/`). Stackbrief's daily update review is one user; it is n
   `/data/workspace`, with `jobs/<job>.md` + `<input>…</input>` on stdin, a timeout of `JOB_TIMEOUT_SEC`,
   and saves `{job, input, result}` to `/data/history/<job>/` (last `KEEP_HISTORY` kept).
 - On start it creates the data folders and copies `seed/*` into the workspace if missing (never overwrites).
+- No-tools jobs: first line of the job file = `NO_TOOLS_LINE`; runs with `NO_TOOLS_ARGS` in `/data/no-tools`. Keep it failing
+  closed (a misspelled or misplaced marker is an error). `tests/no-tools.js` uses a fake `claude`: after every
+  `CLAUDE_CODE_VERSION` bump also ask a real no-tools job to list its tools. Before rolling back below 0.3.0, remove the
+  no-tools job files: older versions run them with the normal tools.
 - `Dockerfile`: node:22-slim + pinned `@anthropic-ai/claude-code` (`CLAUDE_CODE_VERSION`), npm/npx/corepack
   removed after install, runs as `node` (uid 1000) under tini, `HOME=/data/home`, auto-updater off.
 - `compose.yaml`: container and network `claude`, volume `claude-data`, `jobs/` and `decisions.md` mounted
