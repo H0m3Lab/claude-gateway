@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" alt="Claude gateway logo" width="120"></p>
+
 # Claude gateway
 
 **Claude Code as one shared service for your self-hosted apps.** By H0m3Lab.
