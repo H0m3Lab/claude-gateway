@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
+### Security
+- A job can no longer write instruction files (`CLAUDE.md`, `CLAUDE.local.md`, `.claude/`, `.mcp.json`) in subfolders of the
+  workspace. Claude Code reads those too when a later job works there.
+- `/ask` accepts the key only as `Authorization: Bearer <key>`, as documented. A key without `Bearer` is refused.
+
 ## [0.3.1] - 2026-12-22
 
 ### Fixed
@@ -102,5 +109,5 @@ First public release, split out of [Stackbrief](https://github.com/H0m3Lab/stack
 - Call history per job, settings for model, timeout and history size.
 - Example jobs (`summarize`, `release-notes`) and `set-token.sh` for subscription tokens.
 
-[Unreleased]: https://github.com/H0m3Lab/claude-gateway/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/H0m3Lab/claude-gateway/compare/v0.3.2...HEAD
 [0.1.0]: https://github.com/H0m3Lab/claude-gateway/releases/tag/v0.1.0

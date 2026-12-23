@@ -20,7 +20,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -35,7 +35,9 @@ const ALLOWED = 'Edit(./**)';
 // Proven 2026-12-08 (scratch folder in the live container): without these an /ask-style call appended a line
 // to CLAUDE.md; with them the edit was refused and memory/ stayed writable.
 const DENIED = ['Edit(./CLAUDE.md)', 'Edit(./decisions.md)', 'Edit(./.claude/**)', 'Edit(./.mcp.json)',
-  'Edit(./CLAUDE.local.md)'];
+  'Edit(./CLAUDE.local.md)',
+  // the same files in any subfolder: Claude Code loads those too when a later job works there
+  'Edit(./**/CLAUDE.md)', 'Edit(./**/CLAUDE.local.md)', 'Edit(./**/.claude/**)', 'Edit(./**/.mcp.json)'];
 // A job whose file starts with exactly this line is a question-and-answer job for a less trusted caller: Claude gets no
 // tools, does not load CLAUDE.md, settings, skills or MCP servers, and runs in an empty folder. So its input can neither
 // read nor change the notes and rules that the other jobs share. Proven by tests/no-tools.js (arguments and folder) and
@@ -70,9 +72,10 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 // Auth: is the Authorization header exactly "Bearer <GATEWAY_KEY>"?
 // Refuses everything while the key is missing or under 32 characters (so a forgotten .env never means
 // "open"). The length check comes first because timingSafeEqual needs equal lengths; the comparison itself
-// takes the same time whatever the guess, so the key can't be found byte by byte. (untested)
+// takes the same time whatever the guess, so the key can't be found byte by byte (timing not measured).
+// Proven: tests/no-tools.js "the key alone, without Bearer, is refused".
 const keyOk = (h) => {
-  const got = Buffer.from((h || '').replace(/^Bearer /, '')), want = Buffer.from(KEY);
+  const got = Buffer.from(/^Bearer /.test(h || '') ? h.slice(7) : ''), want = Buffer.from(KEY);
   return KEY.length >= 32 && got.length === want.length && crypto.timingSafeEqual(got, want);
 };
 // A usable job name: letters a-z, digits and dash. A file named otherwise is not listed, because it can't be called.

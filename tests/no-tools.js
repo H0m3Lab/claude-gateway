@@ -32,7 +32,7 @@ const ask = async (j, input = 'hi') => {
   for (const j of ['normal']) {
     const n = await ask(j);
     check(`${j}: usual tools`, after(n.args, '--tools') === 'Read,Write,Edit,Glob,Grep', n.args);
-    check(`${j}: usual limits`, after(n.args, '--allowedTools') === 'Edit(./**)' && n.args.includes('Edit(./CLAUDE.md)') && !n.args.includes('--safe-mode'));
+    check(`${j}: usual limits`, after(n.args, '--allowedTools') === 'Edit(./**)' && n.args.includes('Edit(./CLAUDE.md)') && n.args.includes('Edit(./**/CLAUDE.md)') && !n.args.includes('--safe-mode'));
     check(`${j}: workspace`, n.cwd === '/data/workspace', n.cwd);
   }
   for (const j of ['closed', 'closed-crlf']) {
@@ -45,6 +45,8 @@ const ask = async (j, input = 'hi') => {
     check(`${j}: no gateway key`, c.key === '');
   }
   for (const j of ['typo', 'typo-blank', 'typo-word', 'second-line']) { const t = await ask(j); check(`${j}: refused`, t.status === 502 && /unknown gateway line/.test(t.error), t); }
+  const bare = await fetch(URL + '/ask', { method: 'POST', headers: { Authorization: KEY }, body: '{}' });
+  check('the key alone, without Bearer, is refused', bare.status === 401, bare.status);
   check('still serving', (await ask('normal')).status === 200);
   srv.kill(); console.log(fail ? `${fail} FAILED, ${pass} passed` : `ALL ${pass} PASSED`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('ERROR', e); srv.kill(); process.exit(1); });
