@@ -20,7 +20,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { spawn } = require('child_process');
 
 // --- Settings: fixed paths and values read once from the environment (.env) ---
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 const PORT = 8765, JOBS = '/app/jobs', SEED = '/app/seed', WS = '/data/workspace', HIST = '/data/history';
 // The only tools Claude has. No Bash and no web tools, so it cannot run commands or reach the network itself.
 const TOOLS = 'Read,Write,Edit,Glob,Grep';
@@ -75,10 +75,12 @@ const keyOk = (h) => {
   const got = Buffer.from((h || '').replace(/^Bearer /, '')), want = Buffer.from(KEY);
   return KEY.length >= 32 && got.length === want.length && crypto.timingSafeEqual(got, want);
 };
+// A usable job name: letters a-z, digits and dash. A file named otherwise is not listed, because it can't be called.
+const JOB_NAME = /^[a-z0-9-]{1,40}$/;
 // The job names that exist right now: the .md files in /app/jobs, without the extension.
 // Read fresh on every call, so adding a job file needs no restart.
 const jobs = () => {
-  try { return fs.readdirSync(JOBS).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)); }
+  try { return fs.readdirSync(JOBS).filter(f => f.endsWith('.md')).map(f => f.slice(0, -3)).filter(j => JOB_NAME.test(j)); }
   catch (_) { return []; }                              // no jobs folder mounted yet
 };
 // Which Claude login is configured (shown by /health; the value itself is never shown).
@@ -109,6 +111,9 @@ function runClaude(job, input) {
     if (process.env.CLAUDE_MODEL) args.push('--model', process.env.CLAUDE_MODEL);
     const p = spawn('claude', args, { cwd: noTools ? EMPTY : WS, env: childEnv() });
     let out = '', err = '', hard;
+    // Whole characters only: an accented letter can arrive in two pieces, and each piece alone turns into a damage mark.
+    // Proven: tests/text.js.
+    p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
     // Timeout: ask the child to stop, then force it after 10 seconds.
     const t = setTimeout(() => {
       err += '\n[gateway] timeout, killed'; p.kill('SIGTERM');
@@ -147,7 +152,8 @@ function saveHistory(job, input, result) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, new Date().toISOString().replace(/[:.]/g, '-') + '.json'),
     JSON.stringify({ job, input, result }, null, 1));
-  const files = fs.readdirSync(dir).sort();
+  // only the gateway's own files count and go: a note someone keeps in this folder stays
+  const files = fs.readdirSync(dir).filter(f => /^\d{4}-\d\d-\d\dT[\d-]+Z\.json$/.test(f)).sort();
   files.slice(0, Math.max(0, files.length - KEEP_HISTORY)).forEach(f => fs.unlinkSync(path.join(dir, f)));
 }
 
@@ -188,9 +194,12 @@ http.createServer((req, res) => {
     try { ({ job, input } = JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
     catch (_) { return send(res, 400, { ok: false, error: 'bad json' }); }
     // Job name check: the name must match the pattern (letters, digits, dash: no dots or slashes, so no path
-    // tricks) AND be an existing job file. Both, so an unknown name never reaches the file system. (untested)
-    if (!/^[a-z0-9-]{1,40}$/.test(job || '') || !jobs().includes(job))
+    // tricks) AND be an existing job file. Both, so an unknown name never reaches the file system. Proven: tests/text.js.
+    if (!JOB_NAME.test(job || '') || !jobs().includes(job))
       return send(res, 400, { ok: false, error: 'unknown job', jobs: jobs() });
+    // Anything but text would reach Claude as "[object Object]" and come back as a meaningless answer.
+    if (input !== undefined && input !== null && typeof input !== 'string')
+      return send(res, 400, { ok: false, error: 'input must be text (a JSON string)' });
     // Queue the call, unless MAX_QUEUE calls are already waiting or running (each keeps its body in memory).
     if (busy >= MAX_QUEUE) return queueFull(res);
     busy++;

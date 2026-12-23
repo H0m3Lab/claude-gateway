@@ -68,7 +68,7 @@ Jobs run one at a time, in order. A call waits until its turn, so give your HTTP
 | `GET /health` | none | `{ok, version, busy, jobs, auth}` (`auth` = `api-key`, `oauth-token` or `none`) |
 | `POST /ask` `{"job": "<name>", "input": "<text>"}` | `Authorization: Bearer <GATEWAY_KEY>` | `{ok, text, duration_ms, turns, cost_usd}` |
 
-Job names: lowercase letters, digits and `-`, up to 40 characters, matching a file in `jobs/`. Input up to
+Job names: lowercase letters, digits and `-`, up to 40 characters, matching a file in `jobs/`. Input is text, up to
 about 2 MB.
 
 ## Settings (`.env`)

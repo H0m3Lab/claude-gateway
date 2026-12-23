@@ -26,6 +26,8 @@ jobs:
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb node /src/tests/queue-limit.js
       - name: A child that quits early does not stop the gateway
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb node /src/tests/child-fails.js
+      - name: Text in and out
+        run: docker run --rm -v "$PWD:/src:ro" node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb node /src/tests/text.js
       - name: No-tools jobs get no tools and no workspace
         run: docker run --rm -v "$PWD:/src:ro" node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb node /src/tests/no-tools.js
       - name: set-token.sh keeps the token owner-only (leftover .env.new)

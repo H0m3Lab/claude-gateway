@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+### Fixed
+- An accented letter or symbol in Claude's answer could come back damaged when the output arrived in pieces.
+- `input` that is not text (an object, a list, a number) reached Claude as `[object Object]`. It is refused with a clear
+  message (400).
+- Pruning the history removed any file in a job's history folder. It only touches the gateway's own files now.
+- `/health` listed job files whose name can't be called.
+
 ### Security
 - `compose.yaml`: the container is read-only except `/data` and `/tmp`, has a process limit and a health check. Copy these
   lines into your own compose file, then `docker compose up -d`. Nothing else changes.
