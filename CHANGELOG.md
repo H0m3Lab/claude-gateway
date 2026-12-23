@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Docs
+- The comment on the write rules says how the subfolder rules were tested.
+
 ## [0.3.2] - 2026-12-23
 
 ### Security

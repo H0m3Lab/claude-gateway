@@ -33,7 +33,8 @@ const ALLOWED = 'Edit(./**)';
 // ...except the files that steer every later job. Job input comes from outside sources (image labels, release
 // text), so one injected input must not become a standing instruction for all callers. Deny beats allow.
 // Proven 2026-12-08 (scratch folder in the live container): without these an /ask-style call appended a line
-// to CLAUDE.md; with them the edit was refused and memory/ stayed writable.
+// to CLAUDE.md; with them the edit was refused and memory/ stayed writable. Subfolders proven the same way 2026-12-23:
+// memory/CLAUDE.md, memory/sub/CLAUDE.md and memory/.claude/settings.json refused, memory/ok.md written.
 const DENIED = ['Edit(./CLAUDE.md)', 'Edit(./decisions.md)', 'Edit(./.claude/**)', 'Edit(./.mcp.json)',
   'Edit(./CLAUDE.local.md)',
   // the same files in any subfolder: Claude Code loads those too when a later job works there
